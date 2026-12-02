@@ -1,0 +1,56 @@
+{
+  "query": "superpowers",
+  "searchType": "fuzzy",
+  "searchVersion": "algolia",
+  "skills": [
+    {
+      "id": "obra/superpowers/using-superpowers",
+      "source": "obra/superpowers",
+      "skillId": "using-superpowers",
+      "name": "using-superpowers",
+      "installs": 302787
+    },
+    {
+      "id": "obra/superpowers/diagnosing-superpowers",
+      "source": "obra/superpowers",
+      "skillId": "diagnosing-superpowers",
+      "name": "diagnosing-superpowers",
+      "installs": 48404
+    },
+    {
+      "id": "obra/superpowers/brainstorming",
+      "source": "obra/superpowers",
+      "skillId": "brainstorming",
+      "name": "brainstorming",
+      "installs": 449249
+    },
+    {
+      "id": "obra/superpowers/systematic-debugging",
+      "source": "obra/superpowers",
+      "skillId": "systematic-debugging",
+      "name": "systematic-debugging",
+      "installs": 354647
+    },
+    {
+      "id": "obra/superpowers/writing-plans",
+      "source": "obra/superpowers",
+      "skillId": "writing-plans",
+      "name": "writing-plans",
+      "installs": 321295
+    }
+  ],
+  "count": 54,
+  "duration_ms": 205,
+  "timings_ms": {
+    "rate_limit": 85.38399799994659,
+    "flags": 1.0567690000170842,
+    "visibility": 114.39549699996132,
+    "retrieval": 183.58681400003843,
+    "algolia_processing": 104,
+    "repositories": 17.921810000087135,
+    "ranking": 1.1610180001007393,
+    "search": 205,
+    "total": 289.7427509999834
+  },
+  "provider_duration_ms": 183.58681400003843
+}

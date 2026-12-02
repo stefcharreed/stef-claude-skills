@@ -23,4 +23,5 @@ Score = Σ(factor × weight) ÷ 5, out of 100. All metrics are live GitHub API v
 ## Script gate detectors (scan.py `GATES`)
 - `remote-exec`, `obfuscation` → hard gate 1. `credential-path` → hard gate 2. A hit means *read the file*, not auto-reject: regexes match docs/comments too.
 - `unpinned-remote` (`npx pkg` / `@latest` / unpinned `uvx`) → Security red flag, not a gate.
+- skills.sh partner audits (`skillsh` in the JSON: Gen Agent Trust Hub, Socket, Snyk) → advisory Security input, not a gate by itself. High/critical is a `GATE?` flag to read the skill; a clean rating never adds points.
 - Maintainer/publisher change → check by hand (commit authors, npm maintainers); not automated.
