@@ -666,6 +666,12 @@ def run(floor=500, top=15, today=None, absorb=False, fit_floor=20):
     return result
 
 
+def frontmatter(day):
+    """Scan-note YAML header. No ': ' inside a value: YAML rejects it, and note apps then drop every property."""
+    return (f"---\ndescription: Claude Code repo rescan {day}, new repos + movers, auto-scored (raw; review appended below)\n"
+            f"created: {day}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
+
+
 def free_stem(today):
     """'<date>', or '<date>-2', '-3'... if that day's scan note or JSON exists: a rerun never overwrites a reviewed note."""
     stem, n = str(today), 1
@@ -1179,6 +1185,10 @@ def selftest():
     assert "\n## " not in md and "untrusted" in md, md
     assert len(cell("a" * 500)) <= 200 and "\x85" not in cell("a\x85b\x1bc")
 
+    fm = frontmatter("2026-12-02").split("\n")
+    assert fm[0] == "---" and fm[4] == "---" and all(l.count(": ") == 1 for l in fm[1:4]), fm  # valid YAML header
+    assert "created: 2026-12-02" in fm, fm
+
     # same-day rerun: never overwrite a scan note (it may carry an appended review) or its JSON
     real_scans = SCANS
     with tempfile.TemporaryDirectory() as d:
@@ -1209,9 +1219,7 @@ def main(argv):
         res = run(floor=int(opts.get("--floor", 500)), top=int(opts.get("--top", 15)), absorb="--absorb" in argv,
                   fit_floor=int(opts.get("--fit-floor", 20)))
         md = render(res)
-        fm = (f"---\ndescription: Claude Code repo rescan {res['scanned_at']}: new repos + movers, auto-scored "
-              f"(raw; review appended below)\ncreated: {res['scanned_at']}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
-        (SCANS / f"{res['stem']}-scan.md").write_text(fm + md + "\n")
+        (SCANS / f"{res['stem']}-scan.md").write_text(frontmatter(res["scanned_at"]) + md + "\n")
         print(md)
     else:
         sys.exit(__doc__)
