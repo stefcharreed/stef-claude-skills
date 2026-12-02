@@ -649,8 +649,18 @@ def run(floor=500, top=15, today=None, absorb=False, fit_floor=20):
               "search_hits": len(found), "skills_sh_repos": len(sh), "skills_sh_inflated": inflated, "scored": scored, "movers": movers,
               "new_unscored": [] if absorb else [r["fullName"] for r in new[top:]], "absorbed": len(new) if absorb else 0, "gone": gone, "errors": errors}
     SCANS.mkdir(parents=True, exist_ok=True)
-    (SCANS / f"{today}.json").write_text(json.dumps(result, indent=1))
+    result["stem"] = free_stem(today)
+    (SCANS / f"{result['stem']}.json").write_text(json.dumps(result, indent=1))
     return result
+
+
+def free_stem(today):
+    """'<date>', or '<date>-2', '-3'... if that day's scan note or JSON exists: a rerun never overwrites a reviewed note."""
+    stem, n = str(today), 1
+    while (SCANS / f"{stem}-scan.md").exists() or (SCANS / f"{stem}.json").exists():
+        n += 1
+        stem = f"{today}-{n}"
+    return stem
 
 
 def cell(v, cap=200):
@@ -680,7 +690,7 @@ def render(res):
                        ("skills.sh installs > 1000x stars, fit ignored", "skills_sh_inflated")]:
         if res.get(key):
             out += ["", f"{label}: " + ", ".join(cell(x) for x in res[key])]
-    out += ["", f"Full JSON: {SCANS / (res['scanned_at'] + '.json')}"]
+    out += ["", f"Full JSON: {SCANS / (res.get('stem', res['scanned_at']) + '.json')}"]
     return "\n".join(out)
 
 
@@ -1138,6 +1148,19 @@ def selftest():
     assert "\\|" in rows[0] and "<script>" not in rows[0] and "`" not in rows[0], rows[0]
     assert "\n## " not in md and "untrusted" in md, md
     assert len(cell("a" * 500)) <= 200 and "\x85" not in cell("a\x85b\x1bc")
+
+    # same-day rerun: never overwrite a scan note (it may carry an appended review) or its JSON
+    real_scans = SCANS
+    with tempfile.TemporaryDirectory() as d:
+        globals()["SCANS"] = Path(d)
+        try:
+            assert free_stem("2026-12-02") == "2026-12-02"
+            (Path(d) / "2026-12-02-scan.md").write_text("## Review")
+            assert free_stem("2026-12-02") == "2026-12-02-2"
+            (Path(d) / "2026-12-02-2.json").write_text("{}")  # JSON alone also claims the stem
+            assert free_stem("2026-12-02") == "2026-12-02-3"
+        finally:
+            globals()["SCANS"] = real_scans
     return {"selftest": "ok"}
 
 
@@ -1158,7 +1181,7 @@ def main(argv):
         md = render(res)
         fm = (f"---\ndescription: Claude Code repo rescan {res['scanned_at']}: new repos + movers, auto-scored "
               f"(raw; review appended below)\ncreated: {res['scanned_at']}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
-        (SCANS / f"{res['scanned_at']}-scan.md").write_text(fm + md + "\n")
+        (SCANS / f"{res['stem']}-scan.md").write_text(fm + md + "\n")
         print(md)
     else:
         sys.exit(__doc__)

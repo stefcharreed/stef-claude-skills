@@ -55,6 +55,7 @@ It takes about 10 minutes (first live run, 2026-11-30), longer if GitHub or skil
 every tracked repo. skills.sh discovery adds up to 13 requests 1 s apart, plus a `gh` refresh of each skills.sh repo
 not already in the baseline; the audit adds 2 per scored public repo with a SKILL.md. That can pass the Bash tool's 600000 ms ceiling, and a killed run saves nothing, so start it with `run_in_background` and read the output when it finishes. It prints a compact table and writes the same table
 (with frontmatter) to `<scan_output_dir>/<date>-scan.md` and the full JSON to `<scan_output_dir>/<date>.json`.
+A second run the same day writes `<date>-2-scan.md` / `<date>-2.json` (then -3 and so on), so it never overwrites a note that already has a review.
 Read the printed table. Open the JSON only with `jq` for the specific repos you review, because
 the whole file is large.
 
