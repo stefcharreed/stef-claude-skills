@@ -136,7 +136,7 @@ def skills_sh(terms):
     Ceilings: each board embeds only its top 600 rows; search caps at 100 hits per term. skills.sh robots.txt
     disallows /api/; accepted risk (THREAT-MODEL.md), the official `npx skills find` CLI calls the same endpoint."""
     hits, errors = {}, []
-    reqs = [(u, None) for u in SKILLS_BOARDS]
+    reqs: "list[tuple[str, str | None]]" = [(u, None) for u in SKILLS_BOARDS]
     usable = [t for t in terms[:10] if any(len(w) >= 3 for w in t.split())]
     errors += [f"skills.sh: fit term {t!r} skipped (needs a word of 3+ letters)" for t in terms[:10] if t not in usable]
     reqs += [(f"https://skills.sh/api/search?q={urllib.parse.quote(t)}", t) for t in usable]
@@ -798,7 +798,7 @@ def selftest():
     try:
         for extra, want in (({"private": False}, False), ({"private": True}, True), ({}, True)):  # missing: fail closed
             globals()["gh"] = lambda *a, d={**repo_json, **extra}: json.dumps(d)
-            assert refresh("o/r")["private"] is want, extra
+            assert (refresh("o/r") or {})["private"] is want, extra
 
         def gh_fails(msg):
             def f(*a):
@@ -830,7 +830,7 @@ def selftest():
             p, ref = url.split("/contents/", 1)[1].rsplit("?ref=", 1)
             p = urllib.parse.unquote(p)
             if p in (served or {}):
-                return json.dumps(served[p])
+                return json.dumps((served or {})[p])
             if p not in files:
                 raise RuntimeError("gh api: 404")
             b = files[p].encode()
@@ -902,7 +902,7 @@ def selftest():
              '<a class="group" href="/site/proseify.xyz/anti-prose-slop"></a><a class="group" href="/vercel-labs/agent-browser/agent-browser"></a>')
     rows = lambda *rs: json.dumps({"query": "q", "searchType": "fuzzy", "skills": [dict(zip(("source", "name", "installs"), r)) for r in rs]})
     api = "https://skills.sh/api/search?q="
-    pages = {SKILLS_BOARDS[0]: board, SKILLS_BOARDS[1]: "".join(rf'\"source\":\"o{i}/r\"' for i in range(20)),  # hot: not served, fails
+    pages: dict = {SKILLS_BOARDS[0]: board, SKILLS_BOARDS[1]: "".join(rf'\"source\":\"o{i}/r\"' for i in range(20)),  # hot: not served, fails
              api + "netbox": rows(("netboxlabs/skills", "netbox-data-modeling", 900), ("uizze.sh", "netbox-x", 5)),
              api + "firewall": rows(("microsoft/azure-skills", "azure-diagnostics", 70000)),
              api + "palo%20alto": '{"error": "rate limited"}', api + "junk": "<html>not json</html>",
@@ -922,11 +922,11 @@ def selftest():
     setattr(time, "sleep", slept.append)
     try:
         sh, errs = skills_sh(["netbox", "firewall", "x", "ai", "palo alto", "junk", "notlist", "badint"])
-        down, saved = len(asked), pages.copy()
+        n_before, saved = len(asked), pages.copy()
         pages.clear()  # outage: every request 503s
         _, errs_down = skills_sh(["nope1", "nope2"])
         pages.update(saved)
-        asked_down = asked[down:]
+        asked_down = asked[n_before:]
         pages[SKILLS_BOARDS[1]] = RuntimeError(f"{SKILLS_BOARDS[1]}: HTTP 429")
         asked429 = len(asked)
         _, errs429 = skills_sh(["netbox"])
