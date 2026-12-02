@@ -70,7 +70,8 @@ line says so; the rest of the scan is still valid.
 
 ## 2. Pick what to review (default: up to 5)
 
-In this order: anything with a `GATE?` flag, then new repos by auto score, then movers whose
+In this order: anything with a `GATE?` flag, then repos with a `(single partner)` skills.sh flag, then
+new repos by auto score (each tier by auto score), then movers whose
 reason is "archived" or "renamed" (those can change a keep/avoid call in the report). Skip the
 rest. They stay in the raw note, and the user can ask for more.
 
@@ -96,7 +97,7 @@ Then:
 - **`GATE? skills.sh <p1>+<p2> <risk> on <skill>`:** two or more partner scanners rated that skill high or critical
   (worst rating shown). Read the skill's files yourself; the rating is a hint, not a verdict, and a clean audit never
   clears a regex gate hit. `skills.sh <partner> <risk> on <skill> (single partner)` is one scanner alone (Socket often
-  rates `critical` with 0 alerts): not a review pick by itself, but read that skill when you review the repo anyway.
+  rates `critical` with 0 alerts, but one alone caught shadcn-vue's real gate fail): its own step 2 tier, after `GATE?`.
   At most 3 per repo; `+N more` counts the rest.
   `skills.sh audit predates last push` means the ratings may describe older code: re-review those skills.
   `skills.sh unavailable` is informational.
