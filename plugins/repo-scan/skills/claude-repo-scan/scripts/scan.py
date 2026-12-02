@@ -77,9 +77,12 @@ RELEVANT = re.compile(r"claude|subagent|\bmcp\b|\bskills?\b|agent.?skill", re.I)
 
 
 def gh(*args):
+    """gh stdout; failures raise RuntimeError. IPv4s in stderr (rate-limit text names the caller's IP) are masked
+    before the cut, since errors land in the scan note. ceiling: IPv4 only; an IPv6 caller address passes through."""
     r = subprocess.run(["gh", *args], capture_output=True, text=True)
     if r.returncode:
-        raise RuntimeError(f"gh {' '.join(args[:3])}: {r.stderr.strip()[:200]}")
+        err = re.sub(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", "x.x.x.x", r.stderr.strip())
+        raise RuntimeError(f"gh {' '.join(args[:3])}: {err[:200]}")
     return r.stdout
 
 
@@ -807,7 +810,7 @@ def selftest():
     assert "no license (work-use risk)" in s["flags"] and "velocity outlier (>5k stars/mo)" in s["flags"]
     assert any(f.startswith("GATE? remote-exec") for f in s["flags"])
 
-    real_gh, real_http_json = gh, http_json
+    real_gh, real_http_json, real_run = gh, http_json, subprocess.run
 
     def no_net(url):
         raise AssertionError(f"selftest reached the network: {url}")
@@ -827,8 +830,17 @@ def selftest():
         assert refresh("o/r") is None and try_refresh("o/r") is None  # only a 404 means gone
         globals()["gh"] = gh_fails("gh api repos/o/r: HTTP 401: Bad credentials")
         assert isinstance(try_refresh("o/r"), RuntimeError)  # auth, rate limit, network: an error, not gone
+        globals()["gh"] = real_gh  # gh's rate-limit text names the caller's IP; masked before the 200-char cut, so no partial IP
+        for err in ("API rate limit exceeded for 203.0.113.7.", "x" * 190 + " 198.51.100.254"):
+            setattr(subprocess, "run", lambda *a, err=err, **k: subprocess.CompletedProcess(a, 1, "", err))
+            try:
+                gh("api", "rate_limit")
+                raise AssertionError("gh ignored a failure")
+            except RuntimeError as e:
+                assert "x.x.x.x" in str(e) and not re.search(r"(203\.0|198\.51)", str(e)), e
     finally:
         globals()["gh"] = real_gh
+        setattr(subprocess, "run", real_run)
 
     def fake_deep(files, served=None, tree_truncated=False):
         """deep() against a stub gh serving a fake repo {path: text}, offline; served {path: raw contents JSON} overrides.
