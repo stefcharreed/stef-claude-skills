@@ -666,6 +666,15 @@ def run(floor=500, top=15, today=None, absorb=False, fit_floor=20):
     return result
 
 
+def frontmatter(res):
+    """Scan-note YAML header; the description carries the run's counts so a table of notes is readable at a glance.
+    No ': ' inside a value: YAML rejects it, and note apps then drop every property."""
+    day, n = res["scanned_at"], {k: len(res.get(k) or []) for k in ("scored", "new_unscored", "movers", "gone", "errors")}
+    return (f"---\ndescription: Claude Code repo rescan {day} · {n['scored']} scored · {n['new_unscored']} new unscored · "
+            f"{n['movers']} movers · {n['gone']} gone · {n['errors']} errors (raw; review appended below)\n"
+            f"created: {day}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
+
+
 def free_stem(today):
     """'<date>', or '<date>-2', '-3'... if that day's scan note or JSON exists: a rerun never overwrites a reviewed note."""
     stem, n = str(today), 1
@@ -1179,6 +1188,10 @@ def selftest():
     assert "\n## " not in md and "untrusted" in md, md
     assert len(cell("a" * 500)) <= 200 and "\x85" not in cell("a\x85b\x1bc")
 
+    fm = frontmatter({"scanned_at": "2026-12-02", "scored": [{}] * 21, "gone": [], "errors": ["x: y"]}).split("\n")
+    assert fm[0] == "---" and fm[4] == "---" and all(l.count(": ") == 1 for l in fm[1:4]), fm  # valid YAML header
+    assert "created: 2026-12-02" in fm and "· 21 scored · 0 new unscored · 0 movers · 0 gone · 1 errors" in fm[1], fm
+
     # same-day rerun: never overwrite a scan note (it may carry an appended review) or its JSON
     real_scans = SCANS
     with tempfile.TemporaryDirectory() as d:
@@ -1209,9 +1222,7 @@ def main(argv):
         res = run(floor=int(opts.get("--floor", 500)), top=int(opts.get("--top", 15)), absorb="--absorb" in argv,
                   fit_floor=int(opts.get("--fit-floor", 20)))
         md = render(res)
-        fm = (f"---\ndescription: Claude Code repo rescan {res['scanned_at']}: new repos + movers, auto-scored "
-              f"(raw; review appended below)\ncreated: {res['scanned_at']}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
-        (SCANS / f"{res['stem']}-scan.md").write_text(fm + md + "\n")
+        (SCANS / f"{res['stem']}-scan.md").write_text(frontmatter(res) + md + "\n")
         print(md)
     else:
         sys.exit(__doc__)
