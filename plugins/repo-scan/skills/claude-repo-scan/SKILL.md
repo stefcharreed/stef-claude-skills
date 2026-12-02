@@ -17,7 +17,8 @@ skills.sh leaderboards plus a search per comma-separated `fit_terms:` entry in t
 cross-agent skill packs. A search hit whose repo or skill name contains a word of the term is a *fit* repo and only
 needs `--fit-floor` stars (default 20) instead of `--floor`. **Audit:** for every scored public repo with a SKILL.md,
 it records skills.sh partner ratings (Gen Agent Trust Hub, Socket, Snyk) and approximate installs as `skillsh` in the
-JSON. Advisory only: a high or critical rating raises a `GATE?` flag, a clean one never adds points.
+JSON. Advisory only: a skill rated high or critical by 2+ partners raises a `GATE?` flag, by one partner an info flag;
+a clean rating never adds points.
 `DO_NOT_TRACK` or `DISABLE_TELEMETRY` (any non-empty value) skips the audit; discovery still runs.
 
 - Rubric (canonical, 10 factors, 0–5 each, total = Σ score×weight ÷ 5): `references/rubric.md`
@@ -92,8 +93,11 @@ Then:
 - **`truncated`, `fetch-failed`, `unparseable`, `binary`, `external-source` and `unresolved-ref` gate hits** mean the
   gate couldn't see everything (the code lives in another repo, outside the repo, or isn't committed); treat the
   repo as unvetted until a human looks.
-- **`GATE? skills.sh <partner> <risk> on <skill>`:** a partner scanner rated that skill high or critical. Read the
-  skill's files yourself; the rating is a hint, not a verdict, and a clean audit never clears a regex gate hit.
+- **`GATE? skills.sh <p1>+<p2> <risk> on <skill>`:** two or more partner scanners rated that skill high or critical
+  (worst rating shown). Read the skill's files yourself; the rating is a hint, not a verdict, and a clean audit never
+  clears a regex gate hit. `skills.sh <partner> <risk> on <skill> (single partner)` is one scanner alone (Socket often
+  rates `critical` with 0 alerts): not a review pick by itself, but read that skill when you review the repo anyway.
+  At most 3 per repo; `+N more` counts the rest.
   `skills.sh audit predates last push` means the ratings may describe older code: re-review those skills.
   `skills.sh unavailable` is informational.
 - **Fix script heuristics if needed:** adjust provenance (a vendor's official repo vs a lone

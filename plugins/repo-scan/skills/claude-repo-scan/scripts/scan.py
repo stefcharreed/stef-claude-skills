@@ -534,7 +534,16 @@ def score(meta, facts, today):
     flags += [f"security red flag: unpinned launch in {g['file']}" for g in facts["gate_hits"] if g["gate"] == "unpinned-remote"]
     sk = facts.get("skillsh") or {}  # advisory only: flags for human review, never points
     rated = sorted((sk.get("skills") or {}).items())
-    flags += [f"GATE? skills.sh {p} {r['risk']} on {slug}" for slug, ps in rated for p, r in sorted(ps.items()) if r["risk"] in BAD_RISKS]
+    gates, single = [], []  # GATE? only when 2+ partners agree: one alone is a weak signal (NOTES.md 2026-12-02)
+    for slug, ps in rated:
+        bad = sorted(p for p, r in ps.items() if r["risk"] in BAD_RISKS)
+        worst = "critical" if any(ps[p]["risk"] == "critical" for p in bad) else "high"
+        if len(bad) > 1:
+            gates.append(f"GATE? skills.sh {'+'.join(bad)} {worst} on {slug}")
+        elif bad:
+            single.append(f"skills.sh {bad[0]} {worst} on {slug} (single partner)")
+    # ceiling: 3 single-partner flags per repo, the rest counted in one summary flag (Socket alone gave 19 criticals)
+    flags += gates + single[:3] + [f"skills.sh +{len(single) - 3} more single-partner high/critical"] * (len(single) > 3)
     # ceiling: compares to pushed_at (by day), not the audited commit; a push that didn't touch skills still marks it stale
     stale = sum(any(r["date"] and r["date"] < meta["pushed"][:10] for r in ps.values()) for _, ps in rated)
     if stale:
@@ -1081,13 +1090,22 @@ def selftest():
         m9 = {**meta, "pushed": "2026-09-01T00:00:00Z"}
         assert score(m9, f0, date(2026, 11, 30)) == score(m9, {**f0, "skillsh": res}, date(2026, 11, 30))  # advisory: no points, no flag
         assert sh_flags(res, "2026-11-01T00:00:00Z") == ["skills.sh audit predates last push (2 skills)"]  # diagnosing + using
-        # high/critical -> GATE?; socket judged by risk even with 0 alerts; search failure still audits the tree slugs
+        # one partner's high/critical -> info flag, not GATE?; socket judged by risk even with 0 alerts; search failure
+        # still audits the tree slugs
         res, _ = sh_run("101-skills/superpowers", ["ai-avatar-video", "ai-image-generation", "ai-video-generation", "twitter-automation"],
                         "audit_high.json")
         assert res["reason"] == "search failed" and res["audited"] == 4 and res["installs"] == 0, res
-        assert sh_flags(res) == ["GATE? skills.sh snyk critical on ai-image-generation"], sh_flags(res)
+        assert sh_flags(res) == ["skills.sh snyk critical on ai-image-generation (single partner)"], sh_flags(res)
         res, _ = sh_run("heygen-com/hyperframes", ["hyperframes", "hyperframes-cli", "media-use"], "audit_socket_critical.json")
-        assert sh_flags(res) == ["GATE? skills.sh socket critical on media-use"], sh_flags(res)
+        assert sh_flags(res) == ["skills.sh socket critical on media-use (single partner)"], sh_flags(res)
+        # 2+ partners agree -> one GATE? per skill, partners joined, worst risk; 4+ single-partner skills -> 3 + summary
+        rate = lambda **ps: {p: {"risk": r, "date": "2026-11-01"} for p, r in ps.items()}
+        two = {"status": "ok", "skills": {"a": rate(socket="critical", ath="high", snyk="medium"), "b": rate(snyk="high", ath="high")}}
+        assert sh_flags(two) == ["GATE? skills.sh ath+socket critical on a", "GATE? skills.sh ath+snyk high on b"], sh_flags(two)
+        five = {"status": "ok", "skills": {f"s{i}": rate(socket="critical", ath="safe") for i in range(5)}}
+        assert sh_flags(five) == [f"skills.sh socket critical on s{i} (single partner)" for i in range(3)] + [
+            "skills.sh +2 more single-partner high/critical"], sh_flags(five)
+        assert not sh_flags({"status": "ok", "skills": {"a": rate(socket="medium", ath="safe", snyk="low")}})
         # unknown skill or source -> {} -> nothing audited, no flag; dir names that aren't the server slug go unaudited
         for audit, dirs in (("audit_unknown.json", ["no-such-skill-zz9"]), ("audit_unknown_source.json", ["foo", "bar"])):
             res, _ = sh_run("obra/superpowers", dirs, audit)
