@@ -666,9 +666,12 @@ def run(floor=500, top=15, today=None, absorb=False, fit_floor=20):
     return result
 
 
-def frontmatter(day):
-    """Scan-note YAML header. No ': ' inside a value: YAML rejects it, and note apps then drop every property."""
-    return (f"---\ndescription: Claude Code repo rescan {day}, new repos + movers, auto-scored (raw; review appended below)\n"
+def frontmatter(res):
+    """Scan-note YAML header; the description carries the run's counts so a table of notes is readable at a glance.
+    No ': ' inside a value: YAML rejects it, and note apps then drop every property."""
+    day, n = res["scanned_at"], {k: len(res.get(k) or []) for k in ("scored", "new_unscored", "movers", "gone", "errors")}
+    return (f"---\ndescription: Claude Code repo rescan {day} · {n['scored']} scored · {n['new_unscored']} new unscored · "
+            f"{n['movers']} movers · {n['gone']} gone · {n['errors']} errors (raw; review appended below)\n"
             f"created: {day}\ntags: [claude-code, repo-scan, raw]\n---\n\n")
 
 
@@ -1185,9 +1188,9 @@ def selftest():
     assert "\n## " not in md and "untrusted" in md, md
     assert len(cell("a" * 500)) <= 200 and "\x85" not in cell("a\x85b\x1bc")
 
-    fm = frontmatter("2026-12-02").split("\n")
+    fm = frontmatter({"scanned_at": "2026-12-02", "scored": [{}] * 21, "gone": [], "errors": ["x: y"]}).split("\n")
     assert fm[0] == "---" and fm[4] == "---" and all(l.count(": ") == 1 for l in fm[1:4]), fm  # valid YAML header
-    assert "created: 2026-12-02" in fm, fm
+    assert "created: 2026-12-02" in fm and "· 21 scored · 0 new unscored · 0 movers · 0 gone · 1 errors" in fm[1], fm
 
     # same-day rerun: never overwrite a scan note (it may carry an appended review) or its JSON
     real_scans = SCANS
@@ -1219,7 +1222,7 @@ def main(argv):
         res = run(floor=int(opts.get("--floor", 500)), top=int(opts.get("--top", 15)), absorb="--absorb" in argv,
                   fit_floor=int(opts.get("--fit-floor", 20)))
         md = render(res)
-        (SCANS / f"{res['stem']}-scan.md").write_text(frontmatter(res["scanned_at"]) + md + "\n")
+        (SCANS / f"{res['stem']}-scan.md").write_text(frontmatter(res) + md + "\n")
         print(md)
     else:
         sys.exit(__doc__)
