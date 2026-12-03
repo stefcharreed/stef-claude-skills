@@ -91,6 +91,9 @@ Then:
 - **Gate hits:** read the matched file. Regexes also match docs and comments, so decide whether
   the code really fetches and runs remote code, touches credentials, or is obfuscated. A real hit
   is a hard-gate fail: verdict **avoid**, whatever the score.
+- **`skill-shell:*` gate hits:** a `!` injected command that runs when the skill or command loads, before the model
+  sees it (`[pre-approved]`: frontmatter `allowed-tools` grants that runner, so no prompt). Read the file; a real hit
+  is a hard-gate fail, even `skill-shell:unpinned-remote`.
 - **`truncated`, `fetch-failed`, `unparseable`, `binary`, `external-source` and `unresolved-ref` gate hits** mean the
   gate couldn't see everything (the code lives in another repo, outside the repo, or isn't committed); treat the
   repo as unvetted until a human looks.
@@ -157,11 +160,12 @@ path. Then what you didn't review and why.
   original research. If the user names a repo the scan missed, use `scan.py score OWNER/REPO`.
 - The gate reads every config file (hooks.json, `.mcp.json`, `.claude/settings*.json`, plugin.json,
   marketplace.json), every file they reference (up to 5 hops), and up to 40 scripts under a plugin root (a
-  plugin.json dir, or a local `./` marketplace source) or any `hooks/` dir, hooks first; anything past that cap is a
-  `truncated` hit. Execution surface adds up hooks across
+  plugin.json dir, or a local `./` marketplace source) or any `hooks/` dir, hooks first, and up to 20 SKILL.md /
+  commands/*.md files, scanning only their `!` injected commands; anything past those caps is a `truncated` hit.
+  Execution surface adds up hooks across
   every plugin in a *marketplace*, but plugins install one at a time, so judge the plugins the user would actually enable.
 - The gate is a regex tripwire, not a vetting guarantee. It doesn't see logic inside scripts (e.g. Python
-  `urllib` + `exec`), `hooks:` in skill/agent frontmatter, or bang-backtick shell injection in plugin commands. A clean gate
+  `urllib` + `exec`) or `hooks:` in skill/agent frontmatter (those hooks run, but aren't read). A clean gate
   means "no tripwire hit", not "safe". Maintenance penalizes repos that never cut releases;
   marketplaces and skill packs often don't, so adjust when pushes are recent.
 - Auto scores are heuristics. A review that disagrees with them wins; say why.

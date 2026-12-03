@@ -1,7 +1,7 @@
 {
   "name": "repo-scan",
   "description": "Rescan GitHub for new or fast-moving Claude Code repos and score them against a 10-factor rubric, with security gates for hooks and MCP configs.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": { "name": "stefcharreed" },
   "license": "MIT"
 }
