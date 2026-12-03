@@ -161,13 +161,13 @@ path. Then what you didn't review and why.
 - The gate reads every config file (hooks.json, `.mcp.json`, `.claude/settings*.json`, plugin.json,
   marketplace.json), every file they reference (up to 5 hops), and up to 40 scripts under a plugin root (a
   plugin.json dir, or a local `./` marketplace source) or any `hooks/` dir, hooks first, and up to 20 SKILL.md /
-  `commands/**.md` / `agents/*.md` files (skills and commands: only their `!` injected commands and frontmatter;
-  agents: full text); anything past those caps is a `truncated` hit.
+  `commands/**.md` / `agents/**.md` files (skills and commands: only their `!` injected commands and frontmatter,
+  or the full text if the frontmatter never closes; agents: full text); anything past those caps is a `truncated` hit.
   Execution surface adds up hooks across
   every plugin in a *marketplace*, but plugins install one at a time, so judge the plugins the user would actually enable.
 - The gate is a regex tripwire, not a vetting guarantee. It doesn't see logic inside scripts (e.g. Python
-  `urllib` + `exec`); `hooks:` in skill/agent frontmatter is only regex-matched (a gate pattern, not a parsed hook).
-  An `allowed-tools` YAML list in skill frontmatter can trip `unpinned-remote` on its own grants. A clean gate
+  `urllib` + `exec`); `hooks:` in skill/agent frontmatter is only regex-matched (indented lines are joined, but
+  YAML isn't parsed, so quoting or escapes inside a value can still hide a command). A clean gate
   means "no tripwire hit", not "safe". Maintenance penalizes repos that never cut releases;
   marketplaces and skill packs often don't, so adjust when pushes are recent.
 - Auto scores are heuristics. A review that disagrees with them wins; say why.
